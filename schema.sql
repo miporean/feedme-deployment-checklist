@@ -48,6 +48,7 @@ CREATE TABLE deployments (
   check_qr_order INTEGER DEFAULT 0,
   check_close_counter INTEGER DEFAULT 0,
   remark TEXT DEFAULT '',
+  check_google_review INTEGER DEFAULT 0,
   
   submitted_by INTEGER REFERENCES users(id),
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP

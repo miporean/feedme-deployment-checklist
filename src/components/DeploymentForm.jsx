@@ -20,7 +20,10 @@ const INITIAL_FORM = {
     check_qr_order: false,
     check_close_counter: false,
     remark: '',
+    check_google_review: false,
 }
+
+const GOOGLE_REVIEW_LINK = 'https://maps.app.goo.gl/6N6nFojGFFCyQPQt8'
 
 function getSteps(deviceType) {
     const steps = [{ key: 'info', label: 'Info' }]
@@ -544,6 +547,22 @@ export default function DeploymentForm({ user, onSuccess }) {
                         onAdd={(photo) => setPrinterPhotos(prev => [...prev, photo])}
                         onRemove={(i) => setPrinterPhotos(prev => prev.filter((_, idx) => idx !== i))}
                     />
+
+                    <div className="form-group" style={{ marginTop: 24, marginBottom: 0 }}>
+                        <label className="form-group__label">Customer Review</label>
+                        <div className="checkbox-group">
+                            <label className={`checkbox-option ${form.check_google_review ? 'checkbox-option--checked' : ''}`}>
+                                <input type="checkbox" checked={form.check_google_review} onChange={e => set('check_google_review', e.target.checked)} />
+                                <span className="checkbox-option__label">Please help to ask the review</span>
+                            </label>
+                        </div>
+                        <div className="form-group__hint">
+                            Review Link:{' '}
+                            <a href={GOOGLE_REVIEW_LINK} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-primary)' }}>
+                                {GOOGLE_REVIEW_LINK}
+                            </a>
+                        </div>
+                    </div>
                 </div>
             )}
 
