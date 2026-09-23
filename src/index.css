@@ -650,6 +650,36 @@ textarea.input {
   transition: all var(--transition-fast);
 }
 
+/* Important (must-ask) checkbox — highlighted until it is ticked */
+.checkbox-option--important {
+  border-color: var(--error);
+  background: var(--error-bg);
+}
+
+.checkbox-option--important .checkbox-option__label {
+  font-weight: 600;
+}
+
+.checkbox-option--important.checkbox-option--checked {
+  border-color: var(--success);
+  background: var(--success-bg);
+}
+
+.label-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--error-bg);
+  color: var(--error);
+}
+
 .checkbox-option:hover {
   border-color: var(--accent-primary);
   background: var(--bg-card-hover);

@@ -187,6 +187,7 @@ export default function DeploymentForm({ user, onSuccess }) {
     const [submitted, setSubmitted] = useState(false)
     const [errors, setErrors] = useState({})
     const [showClearConfirm, setShowClearConfirm] = useState(false)
+    const [showReviewConfirm, setShowReviewConfirm] = useState(false)
 
     // Auto-save form data to localStorage on every change
     useEffect(() => {
@@ -239,6 +240,16 @@ export default function DeploymentForm({ user, onSuccess }) {
 
     const prev = () => {
         if (currentStep > 0) setCurrentStep(prev => prev - 1)
+    }
+
+    const handleSubmitClick = () => {
+        if (!validateStep()) return
+        // Asking for the Google review is mandatory — make skipping it a conscious choice
+        if (!form.check_google_review) {
+            setShowReviewConfirm(true)
+            return
+        }
+        submit()
     }
 
     const submit = async () => {
@@ -549,9 +560,12 @@ export default function DeploymentForm({ user, onSuccess }) {
                     />
 
                     <div className="form-group" style={{ marginTop: 24, marginBottom: 0 }}>
-                        <label className="form-group__label">Customer Review</label>
+                        <label className="form-group__label">
+                            Customer Review<span style={{ color: 'var(--error)' }}> *</span>
+                            <span className="label-badge">⚠ Important</span>
+                        </label>
                         <div className="checkbox-group">
-                            <label className={`checkbox-option ${form.check_google_review ? 'checkbox-option--checked' : ''}`}>
+                            <label className={`checkbox-option checkbox-option--important ${form.check_google_review ? 'checkbox-option--checked' : ''}`}>
                                 <input type="checkbox" checked={form.check_google_review} onChange={e => set('check_google_review', e.target.checked)} />
                                 <span className="checkbox-option__label">Please help to ask the review</span>
                             </label>
@@ -562,6 +576,11 @@ export default function DeploymentForm({ user, onSuccess }) {
                                 {GOOGLE_REVIEW_LINK}
                             </a>
                         </div>
+                        {!form.check_google_review && (
+                            <div className="form-group__hint" style={{ color: 'var(--error)', fontWeight: 600 }}>
+                                Must ask — please request a Google review from the customer before submitting.
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
@@ -575,11 +594,33 @@ export default function DeploymentForm({ user, onSuccess }) {
                 {currentStep < steps.length - 1 ? (
                     <button className="btn btn--primary" onClick={next}>Next →</button>
                 ) : (
-                    <button className="btn btn--primary" onClick={submit} disabled={submitting}>
+                    <button className="btn btn--primary" onClick={handleSubmitClick} disabled={submitting}>
                         {submitting ? <><span className="spinner" /> Submitting...</> : '🚀 Submit Deployment'}
                     </button>
                 )}
             </div>
+
+            {/* Customer Review Not Asked Dialog */}
+            {showReviewConfirm && (
+                <div className="modal-overlay" style={{ zIndex: 60 }} onClick={() => setShowReviewConfirm(false)}>
+                    <div className="modal" style={{ maxWidth: 420, textAlign: 'center' }} onClick={e => e.stopPropagation()}>
+                        <div style={{ fontSize: 48, marginBottom: 16 }}>⭐</div>
+                        <h3 style={{ marginBottom: 8 }}>Customer Review Not Asked</h3>
+                        <p style={{ color: 'var(--text-muted)', marginBottom: 16, fontSize: 14 }}>
+                            You have not ticked <strong>&ldquo;Please help to ask the review&rdquo;</strong>.
+                            Asking the customer for a Google review is required on every deployment.
+                        </p>
+                        <a href={GOOGLE_REVIEW_LINK} target="_blank" rel="noopener noreferrer"
+                            style={{ display: 'inline-block', marginBottom: 24, fontSize: 13, color: 'var(--accent-primary)' }}>
+                            🔗 Open Review Link
+                        </a>
+                        <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+                            <button className="btn btn--primary" onClick={() => setShowReviewConfirm(false)}>← Go Back &amp; Ask</button>
+                            <button className="btn btn--secondary" onClick={() => { setShowReviewConfirm(false); submit() }}>Submit Anyway</button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Confirm Clear Dialog */}
             {showClearConfirm && (
