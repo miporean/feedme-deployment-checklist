@@ -36,7 +36,21 @@ function App() {
     const handleLogout = () => {
         setUser(null)
         try { sessionStorage.removeItem('dcUser') } catch { }
+        fetch('/api/logout', { method: 'POST' }).catch(() => { })
     }
+
+    // Session expired or missing on the server: back to the PIN screen
+    useEffect(() => {
+        const onExpired = () => {
+            setUser(prev => {
+                if (prev) showToast('Session expired. Please enter your PIN again.', 'error')
+                return null
+            })
+            try { sessionStorage.removeItem('dcUser') } catch { }
+        }
+        window.addEventListener('dc-auth-expired', onExpired)
+        return () => window.removeEventListener('dc-auth-expired', onExpired)
+    }, [])
 
     // Show PIN login screen if not authenticated
     if (!user) {

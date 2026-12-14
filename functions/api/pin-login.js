@@ -1,4 +1,5 @@
-// PIN Login endpoint — verifies a 4-digit PIN and returns user info with role
+// PIN Login endpoint — verifies a 4-digit PIN, returns user info with role and sets the session cookie
+import { createSessionCookie } from '../../lib/session.js'
 const attempts = new Map()
 const MAX_ATTEMPTS = 5
 const LOCKOUT_MS = 5 * 60 * 1000 // 5 minutes
@@ -47,7 +48,7 @@ export async function onRequestPost(context) {
         }
 
         const user = await context.env.DB.prepare(
-            `SELECT u.id, u.name, u.role_id, r.name as role_name, r.is_admin
+            `SELECT u.id, u.name, u.pin, u.role_id, r.name as role_name, r.is_admin
              FROM users u
              LEFT JOIN roles r ON u.role_id = r.id
              WHERE u.pin = ?`
@@ -55,6 +56,12 @@ export async function onRequestPost(context) {
 
         if (user) {
             clearRateLimit(ip)
+            if (!context.env.SESSION_SECRET) {
+                return new Response(JSON.stringify({ success: false, error: 'Server is not configured (SESSION_SECRET missing).' }), {
+                    status: 500, headers: { 'Content-Type': 'application/json' },
+                })
+            }
+            const cookie = await createSessionCookie(context.env, user)
             return new Response(JSON.stringify({
                 success: true,
                 user: {
@@ -65,7 +72,7 @@ export async function onRequestPost(context) {
                     is_admin: user.is_admin === 1
                 }
             }), {
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Set-Cookie': cookie },
             })
         } else {
             return new Response(JSON.stringify({ success: false, error: 'Invalid PIN code' }), {

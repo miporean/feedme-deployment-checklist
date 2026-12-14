@@ -1,15 +1,24 @@
+import { canSeeDeployment } from '../../lib/session.js';
+
+const notFound = () => new Response(JSON.stringify({ success: false, error: 'Not found' }), {
+    status: 404, headers: { 'Content-Type': 'application/json' },
+});
+
 export async function onRequestGet(context) {
     const { env } = context;
+    const user = context.data.user; // set by _middleware.js
 
     try {
         const url = new URL(context.request.url);
         const search = url.searchParams.get('search') || '';
         const id = url.searchParams.get('id');
-        const roleId = url.searchParams.get('role_id');
-        const isAdmin = url.searchParams.get('is_admin') === '1';
+        // Role comes from the server-side session, never from the browser.
+        const roleId = user.role_id;
+        const isAdmin = user.is_admin;
 
         // Get single deployment with photos
         if (id) {
+            if (!(await canSeeDeployment(env, user, id))) return notFound();
             const deployment = await env.DB.prepare('SELECT * FROM deployments WHERE id = ?').bind(id).first();
             if (!deployment) {
                 return new Response(JSON.stringify({ success: false, error: 'Not found' }), {
@@ -27,7 +36,7 @@ export async function onRequestGet(context) {
         let query, params;
 
         // Role-based filtering: regular roles see deployments from users in the same role
-        if (!isAdmin && roleId) {
+        if (!isAdmin) {
             if (search) {
                 query = `SELECT * FROM deployments
                          WHERE submitted_by IN (SELECT id FROM users WHERE role_id = ?)
@@ -41,7 +50,7 @@ export async function onRequestGet(context) {
                 params = [roleId];
             }
         } else {
-            // Admin or no user: see all
+            // Admin: see all
             if (search) {
                 query = 'SELECT * FROM deployments WHERE merchant_name LIKE ? OR device_type LIKE ? ORDER BY created_at DESC';
                 params = [`%${search}%`, `%${search}%`];
@@ -89,8 +98,8 @@ export async function onRequestPost(context) {
             check_qr_order, check_close_counter, remark,
             check_google_review,
             device_photos, printer_photos,
-            submitted_by,
         } = body;
+        const submitted_by = context.data.user.id; // the logged-in user, not a value from the browser
 
         if (!merchant_name || !device_type || !wifi_ssid || !static_ip || !anydesk_id || !printer_ip) {
             return new Response(
@@ -213,6 +222,7 @@ export async function onRequestPut(context) {
                 { status: 400, headers: { 'Content-Type': 'application/json' } }
             );
         }
+        if (!(await canSeeDeployment(env, context.data.user, id))) return notFound();
 
         const {
             merchant_name, device_type,
@@ -281,6 +291,7 @@ export async function onRequestDelete(context) {
                 { status: 400, headers: { 'Content-Type': 'application/json' } }
             );
         }
+        if (!(await canSeeDeployment(env, context.data.user, id))) return notFound();
 
         // Get photos to delete from R2
         const { results: photos } = await env.DB.prepare(

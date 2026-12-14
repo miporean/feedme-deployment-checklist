@@ -1,3 +1,5 @@
+import { canSeeDeployment } from '../../lib/session.js';
+
 // Serve individual photo from R2
 export async function onRequestGet(context) {
     const { env } = context;
@@ -14,8 +16,14 @@ export async function onRequestGet(context) {
 
         // Get the R2 key from D1 metadata
         const photo = await env.DB.prepare(
-            'SELECT r2_key, filename, data FROM deployment_photos WHERE id = ?'
+            'SELECT r2_key, filename, data, deployment_id FROM deployment_photos WHERE id = ?'
         ).bind(id).first();
+
+        if (photo && !(await canSeeDeployment(env, context.data.user, photo.deployment_id))) {
+            return new Response(JSON.stringify({ success: false, error: 'Photo not found' }), {
+                status: 404, headers: { 'Content-Type': 'application/json' },
+            });
+        }
 
         if (!photo) {
             return new Response(JSON.stringify({ success: false, error: 'Photo not found' }), {

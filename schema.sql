@@ -21,8 +21,10 @@ CREATE TABLE users (
   FOREIGN KEY (role_id) REFERENCES roles(id)
 );
 
-INSERT INTO users (name, pin, role_id) VALUES ('Admin', '7320', 1);
-INSERT INTO users (name, pin, role_id) VALUES ('Partner', '2677', 2);
+-- No users are seeded here: PINs must never be committed to this public repo.
+-- Create the first admin yourself, e.g.:
+--   npx wrangler d1 execute feedme-deployment-checklist-db --remote \
+--     --command "INSERT INTO users (name, pin, role_id) VALUES ('Admin', '<your PIN>', 1)"
 
 CREATE TABLE deployments (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
