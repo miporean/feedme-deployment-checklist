@@ -1,15 +1,7 @@
-// Backend password verification — role-based passwords
-// Admin and Partner have different edit/delete passwords
-const PASSWORDS = {
-    admin: {
-        edit: 'Mipos123',
-        delete: '123456',
-    },
-    partner: {
-        edit: 'Partner123',
-        delete: 'Delete123',
-    },
-}
+// Edit / delete password check. Passwords live in Cloudflare secrets
+// (EDIT_PASSWORD, DELETE_PASSWORD), never in this public repo.
+// On success the server sets a short-lived grant cookie that PUT/DELETE require.
+import { createGrantCookie, json } from '../../lib/session.js'
 
 // Simple in-memory rate limiter (per IP, resets on worker restart)
 const attempts = new Map()
@@ -19,77 +11,46 @@ const LOCKOUT_MS = 5 * 60 * 1000 // 5 minutes
 function checkRateLimit(ip) {
     const now = Date.now()
     const record = attempts.get(ip)
-
-    if (!record) {
+    if (!record || now - record.firstAttempt > LOCKOUT_MS) {
         attempts.set(ip, { count: 1, firstAttempt: now })
         return true
     }
-
-    // Reset if lockout period has passed
-    if (now - record.firstAttempt > LOCKOUT_MS) {
-        attempts.set(ip, { count: 1, firstAttempt: now })
-        return true
-    }
-
-    if (record.count >= MAX_ATTEMPTS) {
-        return false // locked out
-    }
-
+    if (record.count >= MAX_ATTEMPTS) return false
     record.count++
     return true
 }
 
-function clearRateLimit(ip) {
-    attempts.delete(ip)
+// constant-time compare
+function same(a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false
+    let d = 0
+    for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i)
+    return d === 0
 }
 
 export async function onRequestPost(context) {
     try {
         const ip = context.request.headers.get('CF-Connecting-IP') || 'unknown'
-
-        // Rate limit check
         if (!checkRateLimit(ip)) {
-            return new Response(JSON.stringify({
-                success: false,
-                error: 'Too many failed attempts. Please try again in 5 minutes.'
-            }), {
-                status: 429,
-                headers: { 'Content-Type': 'application/json' },
-            })
+            return json({ success: false, error: 'Too many failed attempts. Please try again in 5 minutes.' }, 429)
         }
 
-        const body = await context.request.json()
-        const { password, action, role } = body
-
-        if (!password) {
-            return new Response(JSON.stringify({ success: false, error: 'Password required' }), {
-                status: 400, headers: { 'Content-Type': 'application/json' },
-            })
+        const { password, action } = await context.request.json()
+        if (!password) return json({ success: false, error: 'Password required' }, 400)
+        if (!['edit', 'delete'].includes(action)) {
+            return json({ success: false, error: 'Valid action required (edit or delete)' }, 400)
         }
 
-        if (!action || !['edit', 'delete'].includes(action)) {
-            return new Response(JSON.stringify({ success: false, error: 'Valid action required (edit or delete)' }), {
-                status: 400, headers: { 'Content-Type': 'application/json' },
-            })
-        }
+        const expected = action === 'edit' ? context.env.EDIT_PASSWORD : context.env.DELETE_PASSWORD
+        if (!expected) return json({ success: false, error: 'Server is not configured (password secret missing).' }, 500)
 
-        // Use role-based passwords, fallback to admin passwords if role not specified
-        const userRole = role && PASSWORDS[role] ? role : 'admin'
-        const expectedPassword = PASSWORDS[userRole][action]
-
-        if (password === expectedPassword) {
-            clearRateLimit(ip) // Reset on success
-            return new Response(JSON.stringify({ success: true }), {
-                headers: { 'Content-Type': 'application/json' },
-            })
-        } else {
-            return new Response(JSON.stringify({ success: false, error: 'Incorrect password' }), {
-                status: 401, headers: { 'Content-Type': 'application/json' },
-            })
+        if (same(password, expected)) {
+            attempts.delete(ip)
+            const cookie = await createGrantCookie(context.env, context.data.user.id, action)
+            return json({ success: true }, 200, { 'Set-Cookie': cookie })
         }
+        return json({ success: false, error: 'Incorrect password' }, 401)
     } catch (error) {
-        return new Response(JSON.stringify({ success: false, error: error.message }), {
-            status: 500, headers: { 'Content-Type': 'application/json' },
-        })
+        return json({ success: false, error: error.message }, 500)
     }
 }

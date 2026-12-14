@@ -1,4 +1,8 @@
-import { canSeeDeployment } from '../../lib/session.js';
+import { canSeeDeployment, hasGrant } from '../../lib/session.js';
+
+const needPassword = action => new Response(JSON.stringify({ success: false, error: `Enter the ${action} password first.` }), {
+    status: 403, headers: { 'Content-Type': 'application/json' },
+});
 
 const notFound = () => new Response(JSON.stringify({ success: false, error: 'Not found' }), {
     status: 404, headers: { 'Content-Type': 'application/json' },
@@ -223,6 +227,7 @@ export async function onRequestPut(context) {
             );
         }
         if (!(await canSeeDeployment(env, context.data.user, id))) return notFound();
+        if (!(await hasGrant(request, env, context.data.user.id, 'edit'))) return needPassword('edit');
 
         const {
             merchant_name, device_type,
@@ -292,6 +297,7 @@ export async function onRequestDelete(context) {
             );
         }
         if (!(await canSeeDeployment(env, context.data.user, id))) return notFound();
+        if (!(await hasGrant(context.request, env, context.data.user.id, 'delete'))) return needPassword('delete');
 
         // Get photos to delete from R2
         const { results: photos } = await env.DB.prepare(
