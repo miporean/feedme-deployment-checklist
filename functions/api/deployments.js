@@ -98,9 +98,8 @@ export async function onRequestPost(context) {
             wifi_ssid, static_ip, anydesk_id, printer_ip,
             windows_firewall_off, sunmi_remote_assistance, device_serial_number,
             check_socket_server_ip, check_printer_connection, check_payment_method,
-            check_custom_item, check_pax, check_customer_display,
+            check_customer_display,
             check_qr_order, check_close_counter, remark,
-            check_google_review,
             device_photos, printer_photos,
         } = body;
         const submitted_by = context.data.user.id; // the logged-in user, not a value from the browser
@@ -108,6 +107,14 @@ export async function onRequestPost(context) {
         if (!merchant_name || !device_type || !wifi_ssid || !static_ip || !anydesk_id || !printer_ip) {
             return new Response(
                 JSON.stringify({ success: false, error: 'Missing required fields' }),
+                { status: 400, headers: { 'Content-Type': 'application/json' } }
+            );
+        }
+
+        const hasPhoto = (list) => Array.isArray(list) && list.some(p => p && p.data);
+        if (!hasPhoto(device_photos) || !hasPhoto(printer_photos)) {
+            return new Response(
+                JSON.stringify({ success: false, error: 'Please upload at least 1 device photo and 1 test printer photo' }),
                 { status: 400, headers: { 'Content-Type': 'application/json' } }
             );
         }
@@ -124,13 +131,11 @@ export async function onRequestPost(context) {
                 windows_firewall_off,
                 sunmi_remote_assistance, device_serial_number,
                 check_socket_server_ip, check_printer_connection,
-                check_payment_method, check_custom_item,
-                check_pax, check_customer_display,
+                check_payment_method, check_customer_display,
                 check_qr_order, check_close_counter, remark,
-                check_google_review,
                 submitted_by,
                 created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).bind(
             merchant_name, device_type,
             wifi_ssid, static_ip, anydesk_id, printer_ip,
@@ -140,13 +145,10 @@ export async function onRequestPost(context) {
             check_socket_server_ip ? 1 : 0,
             check_printer_connection ? 1 : 0,
             check_payment_method ? 1 : 0,
-            check_custom_item ? 1 : 0,
-            check_pax ? 1 : 0,
             check_customer_display ? 1 : 0,
             check_qr_order ? 1 : 0,
             check_close_counter ? 1 : 0,
             remark || '',
-            check_google_review ? 1 : 0,
             submitted_by || null,
             myt
         ).run();
@@ -234,9 +236,8 @@ export async function onRequestPut(context) {
             wifi_ssid, static_ip, anydesk_id, printer_ip,
             windows_firewall_off, sunmi_remote_assistance, device_serial_number,
             check_socket_server_ip, check_printer_connection, check_payment_method,
-            check_custom_item, check_pax, check_customer_display,
-            check_qr_order, check_close_counter, remark,
-            check_google_review
+            check_customer_display,
+            check_qr_order, check_close_counter, remark
         } = fields;
 
         await env.DB.prepare(`
@@ -246,11 +247,9 @@ export async function onRequestPut(context) {
                 windows_firewall_off = ?,
                 sunmi_remote_assistance = ?, device_serial_number = ?,
                 check_socket_server_ip = ?, check_printer_connection = ?,
-                check_payment_method = ?, check_custom_item = ?,
-                check_pax = ?, check_customer_display = ?,
+                check_payment_method = ?, check_customer_display = ?,
                 check_qr_order = ?, check_close_counter = ?,
-                remark = ?,
-                check_google_review = ?
+                remark = ?
             WHERE id = ?
         `).bind(
             merchant_name, device_type,
@@ -261,13 +260,10 @@ export async function onRequestPut(context) {
             check_socket_server_ip ? 1 : 0,
             check_printer_connection ? 1 : 0,
             check_payment_method ? 1 : 0,
-            check_custom_item ? 1 : 0,
-            check_pax ? 1 : 0,
             check_customer_display ? 1 : 0,
             check_qr_order ? 1 : 0,
             check_close_counter ? 1 : 0,
             remark || '',
-            check_google_review ? 1 : 0,
             id
         ).run();
 

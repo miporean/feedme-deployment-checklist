@@ -14,16 +14,11 @@ const INITIAL_FORM = {
     check_socket_server_ip: false,
     check_printer_connection: false,
     check_payment_method: false,
-    check_custom_item: false,
-    check_pax: false,
     check_customer_display: false,
     check_qr_order: false,
     check_close_counter: false,
     remark: '',
-    check_google_review: false,
 }
-
-const GOOGLE_REVIEW_LINK = 'https://maps.app.goo.gl/6N6nFojGFFCyQPQt8'
 
 function getSteps(deviceType) {
     const steps = [{ key: 'info', label: 'Info' }]
@@ -68,7 +63,7 @@ function compressImage(file, maxSize = 1600, quality = 0.8) {
     })
 }
 
-function PhotoUpload({ label, photos, maxPhotos, onAdd, onRemove }) {
+function PhotoUpload({ label, photos, maxPhotos, onAdd, onRemove, required, error }) {
     const MAX_FILE_SIZE = 50 * 1024 * 1024 // 50MB
     const [isDragging, setIsDragging] = useState(false)
     const dragCounter = React.useRef(0)
@@ -130,10 +125,10 @@ function PhotoUpload({ label, photos, maxPhotos, onAdd, onRemove }) {
 
     return (
         <div className="form-group">
-            <label className="form-group__label">{label} ({photos.length}/{maxPhotos})</label>
+            <label className={`form-group__label${required ? ' form-group__label--required' : ''}`}>{label} ({photos.length}/{maxPhotos})</label>
             {photos.length === 0 ? (
                 /* Full drop zone when no photos exist */
-                <label className={`photo-dropzone${isDragging ? ' photo-dropzone--active' : ''}`} {...dragProps}>
+                <label className={`photo-dropzone${isDragging ? ' photo-dropzone--active' : ''}${error ? ' photo-dropzone--error' : ''}`} {...dragProps}>
                     <input
                         type="file"
                         accept="image/*"
@@ -169,6 +164,9 @@ function PhotoUpload({ label, photos, maxPhotos, onAdd, onRemove }) {
                     )}
                 </div>
             )}
+            {error && (
+                <div className="form-group__hint" style={{ color: 'var(--error)' }}>Please upload at least 1 photo</div>
+            )}
         </div>
     )
 }
@@ -187,7 +185,6 @@ export default function DeploymentForm({ user, onSuccess }) {
     const [submitted, setSubmitted] = useState(false)
     const [errors, setErrors] = useState({})
     const [showClearConfirm, setShowClearConfirm] = useState(false)
-    const [showReviewConfirm, setShowReviewConfirm] = useState(false)
 
     // Auto-save form data to localStorage on every change
     useEffect(() => {
@@ -229,6 +226,10 @@ export default function DeploymentForm({ user, onSuccess }) {
         if (step.key === 'sunmi') {
             if (!form.device_serial_number.trim()) errs.device_serial_number = true
         }
+        if (step.key === 'photos') {
+            if (devicePhotos.length === 0) errs.device_photos = true
+            if (printerPhotos.length === 0) errs.printer_photos = true
+        }
         setErrors(errs)
         return Object.keys(errs).length === 0
     }
@@ -242,22 +243,13 @@ export default function DeploymentForm({ user, onSuccess }) {
         if (currentStep > 0) setCurrentStep(prev => prev - 1)
     }
 
-    const handleSubmitClick = () => {
-        if (!validateStep()) return
-        // Asking for the Google review is mandatory — make skipping it a conscious choice
-        if (!form.check_google_review) {
-            setShowReviewConfirm(true)
-            return
-        }
-        submit()
-    }
-
     const submit = async () => {
         if (!validateStep()) return
         setSubmitting(true)
         try {
+            // Only send current fields (a draft saved by an older version may carry removed keys)
             const payload = {
-                ...form,
+                ...Object.fromEntries(Object.keys(INITIAL_FORM).map(k => [k, form[k] ?? INITIAL_FORM[k]])),
                 device_type: form.device_type === 'Other' ? form.other_device_type.trim() : form.device_type,
                 device_photos: devicePhotos.map(p => ({ filename: p.filename, data: p.data })),
                 printer_photos: printerPhotos.map(p => ({ filename: p.filename, data: p.data })),
@@ -514,8 +506,6 @@ export default function DeploymentForm({ user, onSuccess }) {
                                 { key: 'check_socket_server_ip', label: 'Socket Server IP' },
                                 { key: 'check_printer_connection', label: 'Printer Connection' },
                                 { key: 'check_payment_method', label: 'Configure Payment Method' },
-                                { key: 'check_custom_item', label: 'Configure Custom Item' },
-                                { key: 'check_pax', label: 'Configure Pax' },
                                 { key: 'check_customer_display', label: 'Customer Display' },
                                 { key: 'check_qr_order', label: 'Enable QR Order / Delivery Platform' },
                                 { key: 'check_close_counter', label: 'Close Counter (Report)' },
@@ -547,7 +537,12 @@ export default function DeploymentForm({ user, onSuccess }) {
                         label="Device Photos"
                         photos={devicePhotos}
                         maxPhotos={10}
-                        onAdd={(photo) => setDevicePhotos(prev => [...prev, photo])}
+                        required
+                        error={errors.device_photos}
+                        onAdd={(photo) => {
+                            setDevicePhotos(prev => [...prev, photo])
+                            setErrors(prev => ({ ...prev, device_photos: undefined }))
+                        }}
                         onRemove={(i) => setDevicePhotos(prev => prev.filter((_, idx) => idx !== i))}
                     />
 
@@ -555,33 +550,14 @@ export default function DeploymentForm({ user, onSuccess }) {
                         label="Test Printer Photos"
                         photos={printerPhotos}
                         maxPhotos={5}
-                        onAdd={(photo) => setPrinterPhotos(prev => [...prev, photo])}
+                        required
+                        error={errors.printer_photos}
+                        onAdd={(photo) => {
+                            setPrinterPhotos(prev => [...prev, photo])
+                            setErrors(prev => ({ ...prev, printer_photos: undefined }))
+                        }}
                         onRemove={(i) => setPrinterPhotos(prev => prev.filter((_, idx) => idx !== i))}
                     />
-
-                    <div className="form-group" style={{ marginTop: 24, marginBottom: 0 }}>
-                        <label className="form-group__label">
-                            Customer Review<span style={{ color: 'var(--error)' }}> *</span>
-                            <span className="label-badge">⚠ Important</span>
-                        </label>
-                        <div className="checkbox-group">
-                            <label className={`checkbox-option checkbox-option--important ${form.check_google_review ? 'checkbox-option--checked' : ''}`}>
-                                <input type="checkbox" checked={form.check_google_review} onChange={e => set('check_google_review', e.target.checked)} />
-                                <span className="checkbox-option__label">Please help to ask the review</span>
-                            </label>
-                        </div>
-                        <div className="form-group__hint">
-                            Review Link:{' '}
-                            <a href={GOOGLE_REVIEW_LINK} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-primary)' }}>
-                                {GOOGLE_REVIEW_LINK}
-                            </a>
-                        </div>
-                        {!form.check_google_review && (
-                            <div className="form-group__hint" style={{ color: 'var(--error)', fontWeight: 600 }}>
-                                Must ask — please request a Google review from the customer before submitting.
-                            </div>
-                        )}
-                    </div>
                 </div>
             )}
 
@@ -594,33 +570,11 @@ export default function DeploymentForm({ user, onSuccess }) {
                 {currentStep < steps.length - 1 ? (
                     <button className="btn btn--primary" onClick={next}>Next →</button>
                 ) : (
-                    <button className="btn btn--primary" onClick={handleSubmitClick} disabled={submitting}>
+                    <button className="btn btn--primary" onClick={submit} disabled={submitting}>
                         {submitting ? <><span className="spinner" /> Submitting...</> : '🚀 Submit Deployment'}
                     </button>
                 )}
             </div>
-
-            {/* Customer Review Not Asked Dialog */}
-            {showReviewConfirm && (
-                <div className="modal-overlay" style={{ zIndex: 60 }} onClick={() => setShowReviewConfirm(false)}>
-                    <div className="modal" style={{ maxWidth: 420, textAlign: 'center' }} onClick={e => e.stopPropagation()}>
-                        <div style={{ fontSize: 48, marginBottom: 16 }}>⭐</div>
-                        <h3 style={{ marginBottom: 8 }}>Customer Review Not Asked</h3>
-                        <p style={{ color: 'var(--text-muted)', marginBottom: 16, fontSize: 14 }}>
-                            You have not ticked <strong>&ldquo;Please help to ask the review&rdquo;</strong>.
-                            Asking the customer for a Google review is required on every deployment.
-                        </p>
-                        <a href={GOOGLE_REVIEW_LINK} target="_blank" rel="noopener noreferrer"
-                            style={{ display: 'inline-block', marginBottom: 24, fontSize: 13, color: 'var(--accent-primary)' }}>
-                            🔗 Open Review Link
-                        </a>
-                        <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-                            <button className="btn btn--primary" onClick={() => setShowReviewConfirm(false)}>← Go Back &amp; Ask</button>
-                            <button className="btn btn--secondary" onClick={() => { setShowReviewConfirm(false); submit() }}>Submit Anyway</button>
-                        </div>
-                    </div>
-                </div>
-            )}
 
             {/* Confirm Clear Dialog */}
             {showClearConfirm && (
