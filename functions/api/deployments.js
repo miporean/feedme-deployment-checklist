@@ -66,15 +66,19 @@ export async function onRequestGet(context) {
 
         const { results } = await env.DB.prepare(query).bind(...params).all();
 
-        // Get photo counts for each deployment
-        for (const row of results) {
+        // Photo counts for all deployments in one query (was one query per row, which made
+        // the list slow: about 170 round trips to D1 for the full list).
+        const counts = {};
+        if (results.length) {
             const { results: photoCounts } = await env.DB.prepare(
-                'SELECT category, COUNT(*) as count FROM deployment_photos WHERE deployment_id = ? GROUP BY category'
-            ).bind(row.id).all();
-            row.photo_counts = {};
+                'SELECT deployment_id, category, COUNT(*) AS count FROM deployment_photos GROUP BY deployment_id, category'
+            ).all();
             for (const pc of photoCounts) {
-                row.photo_counts[pc.category] = pc.count;
+                (counts[pc.deployment_id] ||= {})[pc.category] = pc.count;
             }
+        }
+        for (const row of results) {
+            row.photo_counts = counts[row.id] || {};
         }
 
         return new Response(JSON.stringify({ success: true, data: results }), {

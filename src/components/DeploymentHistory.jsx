@@ -91,25 +91,31 @@ export default function DeploymentHistory({ user, showToast }) {
             })()
     }, [expandedRow])
 
+    // Search only once typing pauses, not on every letter
+    const [debouncedSearch, setDebouncedSearch] = useState('')
+    useEffect(() => {
+        const t = setTimeout(() => setDebouncedSearch(search.trim()), 300)
+        return () => clearTimeout(t)
+    }, [search])
+
+    // Answers can come back out of order (a broad search like "G" is slower than "Guru").
+    // Only the newest request may update the table, or an older answer overwrites the result.
+    const latestRequest = useRef(0)
     const fetchData = useCallback(async () => {
+        const requestId = ++latestRequest.current
         setLoading(true)
         try {
-            const queryParams = new URLSearchParams()
-            if (search) queryParams.set('search', search)
-            if (user) {
-                queryParams.set('role_id', user.role_id)
-                queryParams.set('is_admin', user.is_admin ? '1' : '0')
-            }
-            const qs = queryParams.toString()
-            const res = await fetch(`/api/deployments${qs ? '?' + qs : ''}`)
+            const qs = debouncedSearch ? '?' + new URLSearchParams({ search: debouncedSearch }) : ''
+            const res = await fetch(`/api/deployments${qs}`)
             const json = await res.json()
+            if (requestId !== latestRequest.current) return // a newer search has started
             if (json.success) setData(json.data || [])
         } catch (e) {
             console.error('Failed to fetch:', e)
         } finally {
-            setLoading(false)
+            if (requestId === latestRequest.current) setLoading(false)
         }
-    }, [search, user])
+    }, [debouncedSearch])
 
     useEffect(() => { fetchData() }, [fetchData])
 
@@ -503,7 +509,8 @@ export default function DeploymentHistory({ user, showToast }) {
                 <button className="btn btn--secondary btn--sm" onClick={fetchData}>🔄</button>
             </div>
 
-            {loading ? (
+            {/* Spinner only while nothing is shown yet; during a search the current rows stay until the new ones arrive */}
+            {loading && data.length === 0 ? (
                 <div className="empty-state">
                     <div className="spinner" style={{ width: 32, height: 32, borderWidth: 3, borderColor: 'var(--border-color)', borderTopColor: 'var(--accent-primary)' }} />
                     <p style={{ marginTop: 16, color: 'var(--text-muted)' }}>Loading deployments...</p>
