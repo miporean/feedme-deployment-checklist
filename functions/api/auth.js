@@ -1,7 +1,10 @@
-// Edit / delete password check. Passwords live in Cloudflare secrets
-// (EDIT_PASSWORD, DELETE_PASSWORD), never in this public repo.
+// Edit / delete password check. An admin sets the passwords on the Users tab
+// (stored hashed in D1); until then the Cloudflare secrets EDIT_PASSWORD /
+// DELETE_PASSWORD apply. Nothing is kept in this public repo.
 // On success the server sets a short-lived grant cookie that PUT/DELETE require.
+// A wrong password is 403, not 401: 401 means "session expired" to the frontend.
 import { createGrantCookie, json } from '../../lib/session.js'
+import { ACTIONS, checkActionPassword } from '../../lib/passwords.js'
 
 // Simple in-memory rate limiter (per IP, resets on worker restart)
 const attempts = new Map()
@@ -20,14 +23,6 @@ function checkRateLimit(ip) {
     return true
 }
 
-// constant-time compare
-function same(a, b) {
-    if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false
-    let d = 0
-    for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i)
-    return d === 0
-}
-
 export async function onRequestPost(context) {
     try {
         const ip = context.request.headers.get('CF-Connecting-IP') || 'unknown'
@@ -37,19 +32,20 @@ export async function onRequestPost(context) {
 
         const { password, action } = await context.request.json()
         if (!password) return json({ success: false, error: 'Password required' }, 400)
-        if (!['edit', 'delete'].includes(action)) {
+        if (!ACTIONS.includes(action)) {
             return json({ success: false, error: 'Valid action required (edit or delete)' }, 400)
         }
 
-        const expected = action === 'edit' ? context.env.EDIT_PASSWORD : context.env.DELETE_PASSWORD
-        if (!expected) return json({ success: false, error: 'Server is not configured (password secret missing).' }, 500)
-
-        if (same(password, expected)) {
+        const result = await checkActionPassword(context.env, action, password)
+        if (result === 'unset') {
+            return json({ success: false, error: `No ${action} password is set. Ask an admin to set one on the Users tab.` }, 500)
+        }
+        if (result === 'ok') {
             attempts.delete(ip)
             const cookie = await createGrantCookie(context.env, context.data.user.id, action)
             return json({ success: true }, 200, { 'Set-Cookie': cookie })
         }
-        return json({ success: false, error: 'Incorrect password' }, 401)
+        return json({ success: false, error: 'Incorrect password' }, 403)
     } catch (error) {
         return json({ success: false, error: error.message }, 500)
     }

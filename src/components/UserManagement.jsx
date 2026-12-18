@@ -1,5 +1,20 @@
 import { useState, useEffect } from 'react'
 
+const PASSWORD_ACTIONS = [
+    { key: 'edit', icon: '✏️', label: 'Edit password', hint: 'Asked before a deployment record is edited' },
+    { key: 'delete', icon: '🗑️', label: 'Delete password', hint: 'Asked before a deployment record is deleted' },
+]
+
+// updated_at is stored in Malaysia time ("YYYY-MM-DD HH:MM:SS")
+const formatMyt = (s) => {
+    if (!s) return ''
+    const d = new Date(s.replace(' ', 'T') + '+08:00')
+    return isNaN(d) ? s : d.toLocaleString('en-MY', {
+        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+        timeZone: 'Asia/Kuala_Lumpur',
+    })
+}
+
 export default function UserManagement({ showToast }) {
     const [users, setUsers] = useState([])
     const [roles, setRoles] = useState([])
@@ -16,6 +31,72 @@ export default function UserManagement({ showToast }) {
     const [roleName, setRoleName] = useState('')
     const [savingRole, setSavingRole] = useState(false)
     const [deleteRoleConfirm, setDeleteRoleConfirm] = useState(null)
+
+    // Edit / delete password state
+    const [pwStatus, setPwStatus] = useState(null)
+    const [pwAction, setPwAction] = useState(null) // 'edit' | 'delete' while the change dialog is open
+    const [pwNew, setPwNew] = useState('')
+    const [pwConfirm, setPwConfirm] = useState('')
+    const [pwShow, setPwShow] = useState(false)
+    const [savingPw, setSavingPw] = useState(false)
+
+    const fetchPasswordStatus = async () => {
+        try {
+            const res = await fetch('/api/passwords')
+            const json = await res.json()
+            if (json.success) setPwStatus(json.data)
+        } catch (e) {
+            console.error('Failed to fetch password status:', e)
+        }
+    }
+
+    const openPasswordChange = (action) => {
+        setPwAction(action)
+        setPwNew('')
+        setPwConfirm('')
+        setPwShow(false)
+    }
+
+    const closePasswordChange = () => {
+        setPwAction(null)
+        setPwNew('')
+        setPwConfirm('')
+    }
+
+    const handleSavePassword = async () => {
+        if (pwNew.length < 4) {
+            showToast('Password must be at least 4 characters', 'error')
+            return
+        }
+        if (pwNew !== pwNew.trim()) {
+            showToast('Password cannot start or end with a space', 'error')
+            return
+        }
+        if (pwNew !== pwConfirm) {
+            showToast('The two passwords do not match', 'error')
+            return
+        }
+        setSavingPw(true)
+        try {
+            const res = await fetch('/api/passwords', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: pwAction, password: pwNew }),
+            })
+            const json = await res.json()
+            if (json.success) {
+                showToast(`${pwAction === 'edit' ? 'Edit' : 'Delete'} password changed`)
+                closePasswordChange()
+                fetchPasswordStatus()
+            } else {
+                showToast(json.error || 'Failed to change password', 'error')
+            }
+        } catch (e) {
+            showToast('Network error', 'error')
+        } finally {
+            setSavingPw(false)
+        }
+    }
 
     const fetchRoles = async () => {
         try {
@@ -42,6 +123,7 @@ export default function UserManagement({ showToast }) {
 
     useEffect(() => {
         fetchRoles().then(() => fetchUsers())
+        fetchPasswordStatus()
     }, [])
 
     // --- User CRUD ---
@@ -190,6 +272,43 @@ export default function UserManagement({ showToast }) {
 
     return (
         <div>
+            {/* Edit / Delete Passwords Section */}
+            <div className="card">
+                <div className="card__header">
+                    <div className="card__icon card__icon--orange">🔑</div>
+                    <div style={{ flex: 1 }}>
+                        <div className="card__title">Edit &amp; Delete Passwords</div>
+                        <div className="card__subtitle">One password for everyone — tell your team when you change it</div>
+                    </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {PASSWORD_ACTIONS.map(a => {
+                        const s = pwStatus?.[a.key]
+                        const status = !s ? 'Loading...'
+                            : s.custom ? `Changed ${formatMyt(s.updated_at)}${s.updated_by_name ? ` by ${s.updated_by_name}` : ''}`
+                            : s.fallback ? 'Original password (not changed here yet)'
+                            : 'Not set — nobody can ' + a.key + ' records until you set one'
+                        return (
+                            <div key={a.key} style={{
+                                display: 'flex', alignItems: 'center', gap: 12,
+                                padding: '12px 14px', background: 'var(--bg-input)',
+                                border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)',
+                            }}>
+                                <span style={{ fontSize: 20 }}>{a.icon}</span>
+                                <div style={{ flex: 1 }}>
+                                    <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-primary)' }}>{a.label}</div>
+                                    <div style={{ fontSize: 12, color: s && !s.custom && !s.fallback ? 'var(--error)' : 'var(--text-muted)' }}>
+                                        {a.hint} · {status}
+                                    </div>
+                                </div>
+                                <button className="btn btn--secondary btn--sm" onClick={() => openPasswordChange(a.key)}>🔑 Change</button>
+                            </div>
+                        )
+                    })}
+                </div>
+            </div>
+
             {/* Roles Management Section */}
             <div className="card">
                 <div className="card__header">
@@ -347,6 +466,43 @@ export default function UserManagement({ showToast }) {
                             <button className="btn btn--secondary" onClick={closeRoleForm}>Cancel</button>
                             <button className="btn btn--primary" onClick={handleSaveRole} disabled={savingRole}>
                                 {savingRole ? 'Saving...' : editingRole ? '💾 Save' : '➕ Create'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Change Edit / Delete Password Modal */}
+            {pwAction && (
+                <div className="modal-overlay" style={{ zIndex: 60 }} onClick={closePasswordChange}>
+                    <div className="modal" style={{ maxWidth: 400 }} onClick={e => e.stopPropagation()}>
+                        <div className="modal__header">
+                            <h3 className="modal__title">🔑 Change {pwAction === 'edit' ? 'Edit' : 'Delete'} Password</h3>
+                            <button className="modal__close" onClick={closePasswordChange}>✕</button>
+                        </div>
+                        <div className="form-group">
+                            <label className="form-group__label form-group__label--required">New Password</label>
+                            <input className="input" type={pwShow ? 'text' : 'password'} autoComplete="new-password"
+                                placeholder="At least 4 characters" value={pwNew}
+                                onChange={e => setPwNew(e.target.value)} autoFocus />
+                        </div>
+                        <div className="form-group">
+                            <label className="form-group__label form-group__label--required">Confirm New Password</label>
+                            <input className="input" type={pwShow ? 'text' : 'password'} autoComplete="new-password"
+                                placeholder="Type it again" value={pwConfirm}
+                                onChange={e => setPwConfirm(e.target.value)}
+                                onKeyDown={e => { if (e.key === 'Enter') handleSavePassword() }} />
+                            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)', marginTop: 8, cursor: 'pointer' }}>
+                                <input type="checkbox" checked={pwShow} onChange={e => setPwShow(e.target.checked)} /> Show password
+                            </label>
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                            Works straight away for every user. The old password stops working.
+                        </div>
+                        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
+                            <button className="btn btn--secondary" onClick={closePasswordChange}>Cancel</button>
+                            <button className="btn btn--primary" onClick={handleSavePassword} disabled={savingPw}>
+                                {savingPw ? 'Saving...' : '💾 Save'}
                             </button>
                         </div>
                     </div>

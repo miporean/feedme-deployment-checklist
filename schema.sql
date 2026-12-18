@@ -65,3 +65,12 @@ CREATE TABLE deployment_photos (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (deployment_id) REFERENCES deployments(id) ON DELETE CASCADE
 );
+
+-- Edit / delete passwords set by an admin on the Users tab (PBKDF2 hashes).
+-- Also created on first save by functions/api/passwords.js.
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT,
+  updated_by INTEGER
+);
