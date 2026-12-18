@@ -104,6 +104,7 @@ export async function onRequestPost(context) {
             check_socket_server_ip, check_printer_connection, check_payment_method,
             check_customer_display,
             check_qr_order, check_close_counter, remark,
+            check_google_review,
             device_photos, printer_photos,
         } = body;
         const submitted_by = context.data.user.id; // the logged-in user, not a value from the browser
@@ -137,9 +138,10 @@ export async function onRequestPost(context) {
                 check_socket_server_ip, check_printer_connection,
                 check_payment_method, check_customer_display,
                 check_qr_order, check_close_counter, remark,
+                check_google_review,
                 submitted_by,
                 created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).bind(
             merchant_name, device_type,
             wifi_ssid, static_ip, anydesk_id, printer_ip,
@@ -153,6 +155,7 @@ export async function onRequestPost(context) {
             check_qr_order ? 1 : 0,
             check_close_counter ? 1 : 0,
             remark || '',
+            check_google_review ? 1 : 0,
             submitted_by || null,
             myt
         ).run();
@@ -241,7 +244,8 @@ export async function onRequestPut(context) {
             windows_firewall_off, sunmi_remote_assistance, device_serial_number,
             check_socket_server_ip, check_printer_connection, check_payment_method,
             check_customer_display,
-            check_qr_order, check_close_counter, remark
+            check_qr_order, check_close_counter, remark,
+            check_google_review
         } = fields;
 
         await env.DB.prepare(`
@@ -253,7 +257,8 @@ export async function onRequestPut(context) {
                 check_socket_server_ip = ?, check_printer_connection = ?,
                 check_payment_method = ?, check_customer_display = ?,
                 check_qr_order = ?, check_close_counter = ?,
-                remark = ?
+                remark = ?,
+                check_google_review = COALESCE(?, check_google_review)
             WHERE id = ?
         `).bind(
             merchant_name, device_type,
@@ -268,6 +273,8 @@ export async function onRequestPut(context) {
             check_qr_order ? 1 : 0,
             check_close_counter ? 1 : 0,
             remark || '',
+            // left unchanged when the request does not send it
+            check_google_review === undefined || check_google_review === null ? null : (check_google_review ? 1 : 0),
             id
         ).run();
 

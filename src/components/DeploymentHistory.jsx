@@ -14,6 +14,8 @@ const CHECKLIST_ITEMS = [
 ]
 const CHECKLIST_TOTAL = CHECKLIST_ITEMS.length
 
+const REVIEW_LINK = 'https://review.mipos.me/?team=pos'
+
 export default function DeploymentHistory({ user, showToast }) {
     const [data, setData] = useState([])
     const [loading, setLoading] = useState(true)
@@ -353,6 +355,7 @@ export default function DeploymentHistory({ user, showToast }) {
             'Remark': row.remark || '',
             ...Object.fromEntries(CHECKLIST_ITEMS.map(item => [item.label, row[item.key] ? '✓' : '—'])),
             'Checklist': `${countChecks(row)}/${CHECKLIST_TOTAL}`,
+            'Asked Review': row.check_google_review ? '✓' : '—',
             'Date': formatDate(row.created_at),
         }))
         const ws = XLSX.utils.json_to_sheet(rows)
@@ -391,12 +394,13 @@ export default function DeploymentHistory({ user, showToast }) {
             row.anydesk_id,
             (row.printer_ip || '').replace(/\n/g, ', '),
             `${countChecks(row)}/${CHECKLIST_TOTAL}`,
+            row.check_google_review ? 'Yes' : 'No',
             formatDate(row.created_at),
         ])
 
         autoTable(doc, {
             startY: subtitle ? 30 : 25,
-            head: [['#', 'Merchant', 'Device', 'Wi-Fi', 'Static IP', 'Anydesk', 'Printer IP', 'Checklist', 'Date']],
+            head: [['#', 'Merchant', 'Device', 'Wi-Fi', 'Static IP', 'Anydesk', 'Printer IP', 'Checklist', 'Review', 'Date']],
             body: tableData,
             styles: { fontSize: 8, cellPadding: 2 },
             headStyles: { fillColor: [249, 115, 22], fontSize: 8, fontStyle: 'bold' },
@@ -404,6 +408,7 @@ export default function DeploymentHistory({ user, showToast }) {
             columnStyles: {
                 0: { cellWidth: 8 },
                 7: { cellWidth: 16, halign: 'center' },
+                8: { cellWidth: 14, halign: 'center' },
             },
         })
 
@@ -772,6 +777,21 @@ export default function DeploymentHistory({ user, showToast }) {
                                                                             }}>{checked ? '✓' : '✗'} {item.label}</span>
                                                                     )
                                                                 })}
+                                                                {(() => {
+                                                                    const asked = isEditingThis ? editForm.check_google_review : row.check_google_review
+                                                                    return (
+                                                                        <span
+                                                                            onClick={isEditingThis ? (e) => { e.stopPropagation(); setField('check_google_review', asked ? 0 : 1) } : undefined}
+                                                                            style={{
+                                                                                padding: '3px 8px', borderRadius: 'var(--radius-sm)', fontSize: 11,
+                                                                                background: asked ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.08)',
+                                                                                color: asked ? 'var(--success)' : 'var(--text-muted)',
+                                                                                fontWeight: asked ? 600 : 400,
+                                                                                cursor: isEditingThis ? 'pointer' : 'default',
+                                                                                border: isEditingThis ? '1px dashed var(--border-color)' : 'none',
+                                                                            }}>{asked ? '✓' : '✗'} Asked for Review</span>
+                                                                    )
+                                                                })()}
                                                             </div>
 
                                                             {/* Photos section */}
@@ -924,6 +944,16 @@ export default function DeploymentHistory({ user, showToast }) {
                             {CHECKLIST_ITEMS.map(item => (
                                 <EditableCheck key={item.key} label={item.label} field={item.key} />
                             ))}
+                        </div>
+
+                        <div className="modal__section">
+                            <div className="modal__section-title">Customer Review</div>
+                            <EditableCheck label="Asked for Review" field="check_google_review" />
+                            <div style={{ fontSize: 12, marginTop: 4 }}>
+                                <a href={REVIEW_LINK} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-primary)' }}>
+                                    {REVIEW_LINK}
+                                </a>
+                            </div>
                         </div>
 
                         {/* Photos Section */}

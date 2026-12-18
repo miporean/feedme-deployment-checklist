@@ -1026,6 +1026,37 @@ textarea.input {
   height: 36px;
 }
 
+.btn--success {
+  background: var(--success-bg);
+  color: var(--success);
+  border: 1px solid var(--success);
+}
+
+/* Customer review link + Copy button (Remark & Photo step) */
+.review-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 8px 8px 8px 14px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.review-link__url {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent-primary);
+  overflow-wrap: anywhere;
+}
+
+.review-link .btn {
+  flex-shrink: 0;
+}
+
 .form-actions {
   display: flex;
   justify-content: space-between;

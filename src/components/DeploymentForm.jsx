@@ -18,6 +18,55 @@ const INITIAL_FORM = {
     check_qr_order: false,
     check_close_counter: false,
     remark: '',
+    check_google_review: false,
+}
+
+const REVIEW_LINK = 'https://review.mipos.me/?team=pos'
+
+// Copy text to the clipboard; falls back to execCommand for older Android browsers
+async function copyText(text) {
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text)
+            return true
+        }
+    } catch (e) { /* try the fallback */ }
+    try {
+        const ta = document.createElement('textarea')
+        ta.value = text
+        ta.setAttribute('readonly', '')
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        const ok = document.execCommand('copy')
+        document.body.removeChild(ta)
+        return ok
+    } catch (e) {
+        return false
+    }
+}
+
+function ReviewLink() {
+    const [status, setStatus] = useState('') // '', 'copied', 'failed'
+    const timer = React.useRef(null)
+    useEffect(() => () => clearTimeout(timer.current), [])
+
+    const copy = async () => {
+        const ok = await copyText(REVIEW_LINK)
+        setStatus(ok ? 'copied' : 'failed')
+        clearTimeout(timer.current)
+        timer.current = setTimeout(() => setStatus(''), 2000)
+    }
+
+    return (
+        <div className="review-link">
+            <a href={REVIEW_LINK} target="_blank" rel="noopener noreferrer" className="review-link__url">{REVIEW_LINK}</a>
+            <button type="button" className={`btn btn--sm ${status === 'copied' ? 'btn--success' : 'btn--secondary'}`} onClick={copy}>
+                {status === 'copied' ? '✓ Copied' : status === 'failed' ? 'Copy failed' : '📋 Copy Link'}
+            </button>
+        </div>
+    )
 }
 
 function getSteps(deviceType) {
@@ -558,6 +607,18 @@ export default function DeploymentForm({ user, onSuccess }) {
                         }}
                         onRemove={(i) => setPrinterPhotos(prev => prev.filter((_, idx) => idx !== i))}
                     />
+
+                    <div className="form-group" style={{ marginTop: 24, marginBottom: 0 }}>
+                        <label className="form-group__label">Customer Review</label>
+                        <div className="checkbox-group">
+                            <label className={`checkbox-option ${form.check_google_review ? 'checkbox-option--checked' : ''}`}>
+                                <input type="checkbox" checked={!!form.check_google_review} onChange={e => set('check_google_review', e.target.checked)} />
+                                <span className="checkbox-option__label">Asked the customer for a review</span>
+                            </label>
+                        </div>
+                        <div className="form-group__hint">Review link — copy and send it to the customer:</div>
+                        <ReviewLink />
+                    </div>
                 </div>
             )}
 
