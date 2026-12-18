@@ -22,6 +22,10 @@ const INITIAL_FORM = {
 }
 
 const REVIEW_LINK = 'https://review.mipos.me/?team=pos'
+const REVIEW_MESSAGE = `Thanks for your purchase! 😊
+If you’re happy with our service, we’d really appreciate a ⭐⭐⭐⭐⭐ review.
+
+Your support means a lot to us. Thank you! 🫡`
 
 // Copy text to the clipboard; falls back to execCommand for older Android browsers
 async function copyText(text) {
@@ -53,7 +57,7 @@ function ReviewLink() {
     useEffect(() => () => clearTimeout(timer.current), [])
 
     const copy = async () => {
-        const ok = await copyText(REVIEW_LINK)
+        const ok = await copyText(`${REVIEW_MESSAGE}\n\n${REVIEW_LINK}`)
         setStatus(ok ? 'copied' : 'failed')
         clearTimeout(timer.current)
         timer.current = setTimeout(() => setStatus(''), 2000)
@@ -61,9 +65,13 @@ function ReviewLink() {
 
     return (
         <div className="review-link">
-            <a href={REVIEW_LINK} target="_blank" rel="noopener noreferrer" className="review-link__url">{REVIEW_LINK}</a>
+            <div className="review-link__message">
+                {REVIEW_MESSAGE}
+                {'\n\n'}
+                <a href={REVIEW_LINK} target="_blank" rel="noopener noreferrer" className="review-link__url">{REVIEW_LINK}</a>
+            </div>
             <button type="button" className={`btn btn--sm ${status === 'copied' ? 'btn--success' : 'btn--secondary'}`} onClick={copy}>
-                {status === 'copied' ? '✓ Copied' : status === 'failed' ? 'Copy failed' : '📋 Copy Link'}
+                {status === 'copied' ? '✓ Copied' : status === 'failed' ? 'Copy failed' : '📋 Copy Message & Link'}
             </button>
         </div>
     )
@@ -616,7 +624,7 @@ export default function DeploymentForm({ user, onSuccess }) {
                                 <span className="checkbox-option__label">Asked the customer for a review</span>
                             </label>
                         </div>
-                        <div className="form-group__hint">Review link — copy and send it to the customer:</div>
+                        <div className="form-group__hint">Review message — copy and send it to the customer:</div>
                         <ReviewLink />
                     </div>
                 </div>
