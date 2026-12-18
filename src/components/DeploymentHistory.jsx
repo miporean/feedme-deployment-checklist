@@ -250,7 +250,11 @@ export default function DeploymentHistory({ user, showToast }) {
 
     const formatDate = (dateStr) => {
         if (!dateStr) return '—'
-        const d = new Date(dateStr + (dateStr.includes('Z') || dateStr.includes('+') ? '' : 'Z'))
+        // created_at is saved in Malaysia time ("YYYY-MM-DD HH:MM:SS", no zone), so read it
+        // as +08:00. Reading it as UTC showed every record 8 hours late.
+        const hasZone = /[zZ]$|[+-]\d\d:?\d\d$/.test(dateStr)
+        const d = new Date(hasZone ? dateStr : dateStr.replace(' ', 'T') + '+08:00')
+        if (isNaN(d)) return dateStr
         return d.toLocaleDateString('en-MY', {
             year: 'numeric', month: 'short', day: 'numeric',
             hour: '2-digit', minute: '2-digit',
