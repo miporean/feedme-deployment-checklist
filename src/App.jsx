@@ -100,12 +100,14 @@ function App() {
                 >
                     📋 New Deployment
                 </button>
-                <button
-                    className={`tabs__btn ${activeTab === 'exchange' ? 'tabs__btn--active' : ''}`}
-                    onClick={() => setActiveTab('exchange')}
-                >
-                    🔄 Exchange Device
-                </button>
+                {user.is_admin && (
+                    <button
+                        className={`tabs__btn ${activeTab === 'exchange' ? 'tabs__btn--active' : ''}`}
+                        onClick={() => setActiveTab('exchange')}
+                    >
+                        🔄 Exchange Device
+                    </button>
+                )}
                 <button
                     className={`tabs__btn ${activeTab === 'history' ? 'tabs__btn--active' : ''}`}
                     onClick={() => setActiveTab('history')}
@@ -126,7 +128,7 @@ function App() {
             {activeTab === 'form' && (
                 <DeploymentForm user={user} onSuccess={() => { showToast('Deployment submitted successfully!'); }} />
             )}
-            {activeTab === 'exchange' && (
+            {activeTab === 'exchange' && user.is_admin && (
                 <DeviceExchange user={user} showToast={showToast} />
             )}
             {activeTab === 'history' && (

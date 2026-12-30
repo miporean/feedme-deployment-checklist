@@ -1,10 +1,11 @@
 // Every /api/* call needs a valid session, except logging in and out.
 // /api/users and /api/roles are for admins only (they hold staff PINs), and so
-// is /api/passwords (sets the edit / delete passwords).
+// are /api/passwords (sets the edit / delete passwords) and /api/exchange
+// (records a device exchange).
 import { readSession, json } from '../../lib/session.js'
 
 const OPEN = new Set(['/api/pin-login', '/api/logout'])
-const ADMIN_ONLY = new Set(['/api/users', '/api/roles', '/api/passwords'])
+const ADMIN_ONLY = new Set(['/api/users', '/api/roles', '/api/passwords', '/api/exchange'])
 
 export async function onRequest(context) {
     const path = new URL(context.request.url).pathname.replace(/\/+$/, '')

@@ -17,12 +17,14 @@ function formatDate(dateStr) {
 }
 
 // Preview of the remark line; the server writes the real one (same format as functions/api/exchange.js)
-function previewLine({ by, oldSerial, newSerial, reason }) {
+function previewLine({ by, oldSerial, newSerial, oldAnydesk, newAnydesk, reason }) {
     const d = new Date(Date.now() + 8 * 60 * 60 * 1000)
     const pad = n => String(n).padStart(2, '0')
     const h = d.getUTCHours()
     const stamp = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${pad(h % 12 || 12)}:${pad(d.getUTCMinutes())} ${h < 12 ? 'am' : 'pm'}`
-    return `[${stamp}] Device exchanged by ${by}: SN ${oldSerial || '(none)'} → ${newSerial}` + (reason ? ` (Reason: ${reason})` : '')
+    let line = `[${stamp}] Device exchanged by ${by}: SN ${oldSerial || '(none)'} → ${newSerial}`
+    if (newAnydesk) line += `, AnyDesk ${oldAnydesk || '(none)'} → ${newAnydesk}`
+    return line + (reason ? ` (Reason: ${reason})` : '')
 }
 
 function DeviceBadge({ type }) {
@@ -31,6 +33,7 @@ function DeviceBadge({ type }) {
 }
 
 const oneLine = v => String(v ?? '').replace(/\s+/g, ' ').trim()
+const sameId = (a, b) => a.replace(/\s/g, '').toLowerCase() === b.replace(/\s/g, '').toLowerCase()
 
 export default function DeviceExchange({ user, showToast }) {
     const [records, setRecords] = useState([])
@@ -38,8 +41,10 @@ export default function DeviceExchange({ user, showToast }) {
     const [search, setSearch] = useState('')
     const [selected, setSelected] = useState(null)
     const [newSerial, setNewSerial] = useState('')
+    const [newAnydesk, setNewAnydesk] = useState('')
     const [reason, setReason] = useState('')
     const [error, setError] = useState('')
+    const [anydeskError, setAnydeskError] = useState('')
     const [confirming, setConfirming] = useState(false)
     const [saving, setSaving] = useState(false)
     const [done, setDone] = useState(null) // the record after saving
@@ -73,8 +78,10 @@ export default function DeviceExchange({ user, showToast }) {
     const pick = (row) => {
         setSelected(row)
         setNewSerial('')
+        setNewAnydesk('')
         setReason('')
         setError('')
+        setAnydeskError('')
     }
 
     // Go straight to the new S/N box once a record is chosen
@@ -87,22 +94,27 @@ export default function DeviceExchange({ user, showToast }) {
         setDone(null)
         setSearch('')
         setNewSerial('')
+        setNewAnydesk('')
         setReason('')
         setError('')
+        setAnydeskError('')
     }
 
     const oldSerial = oneLine(selected?.device_serial_number)
     const cleanSerial = oneLine(newSerial)
+    const oldAnydesk = oneLine(selected?.anydesk_id)
+    const cleanAnydesk = oneLine(newAnydesk)
     const cleanReason = oneLine(reason)
 
     const onSaveClick = () => {
-        if (!cleanSerial) { setError('Enter the new device serial number.'); return }
-        if (oldSerial && oldSerial.toLowerCase() === cleanSerial.toLowerCase()) {
-            setError('That is already the current serial number.')
-            return
-        }
-        setError('')
-        setConfirming(true)
+        let serialErr = ''
+        let anydeskErr = ''
+        if (!cleanSerial) serialErr = 'Enter the new device serial number.'
+        else if (oldSerial && oldSerial.toLowerCase() === cleanSerial.toLowerCase()) serialErr = 'That is already the current serial number.'
+        if (cleanAnydesk && oldAnydesk && sameId(oldAnydesk, cleanAnydesk)) anydeskErr = 'That is already the current AnyDesk ID.'
+        setError(serialErr)
+        setAnydeskError(anydeskErr)
+        if (!serialErr && !anydeskErr) setConfirming(true)
     }
 
     const save = async () => {
@@ -111,7 +123,7 @@ export default function DeviceExchange({ user, showToast }) {
             const res = await fetch('/api/exchange', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: selected.id, new_serial: cleanSerial, reason: cleanReason }),
+                body: JSON.stringify({ id: selected.id, new_serial: cleanSerial, new_anydesk: cleanAnydesk, reason: cleanReason }),
             })
             const json = await res.json().catch(() => ({}))
             if (!res.ok || !json.success) {
@@ -135,13 +147,17 @@ export default function DeviceExchange({ user, showToast }) {
             <div className="card">
                 <div className="card__header">
                     <div className="card__icon card__icon--green">✅</div>
-                    <div><div className="card__title">Device exchanged</div><div className="card__subtitle">The record now has the new serial number</div></div>
+                    <div><div className="card__title">Device exchanged</div><div className="card__subtitle">The record now has the new device details</div></div>
                 </div>
                 <div className="exchange-summary">
                     <div><span>Merchant</span><strong>{done.merchant_name}</strong></div>
                     <div><span>Device</span><DeviceBadge type={done.device_type} /></div>
                     <div><span>Old S/N</span><strong className="exchange-summary__old">{oldSerial || '(none)'}</strong></div>
                     <div><span>New S/N</span><strong className="exchange-summary__new">{done.device_serial_number}</strong></div>
+                    {cleanAnydesk && <>
+                        <div><span>Old AnyDesk</span><strong className="exchange-summary__old">{oldAnydesk || '(none)'}</strong></div>
+                        <div><span>New AnyDesk</span><strong className="exchange-summary__new">{done.anydesk_id}</strong></div>
+                    </>}
                 </div>
                 <div className="form-group" style={{ marginTop: 20, marginBottom: 0 }}>
                     <label className="form-group__label">Remark (exchange history)</label>
@@ -210,6 +226,7 @@ export default function DeviceExchange({ user, showToast }) {
                                 <div><span>Merchant</span><strong>{selected.merchant_name}</strong></div>
                                 <div><span>Device</span><DeviceBadge type={selected.device_type} /></div>
                                 <div><span>Current S/N</span><strong>{oldSerial || '(none)'}</strong></div>
+                                <div><span>Current AnyDesk</span><strong>{oldAnydesk || '(none)'}</strong></div>
                                 <div><span>Installed</span><strong>{formatDate(selected.created_at)}</strong></div>
                             </div>
                             <button type="button" className="btn btn--secondary btn--sm" onClick={() => setSelected(null)}>Change</button>
@@ -232,6 +249,19 @@ export default function DeviceExchange({ user, showToast }) {
                     </div>
 
                     <div className="form-group">
+                        <label className="form-group__label">New AnyDesk ID (optional)</label>
+                        <input
+                            className={`input ${anydeskError ? 'input--error' : ''}`}
+                            type="text"
+                            placeholder="Leave empty if the AnyDesk ID did not change"
+                            value={newAnydesk}
+                            onChange={e => { setNewAnydesk(e.target.value); setAnydeskError('') }}
+                            maxLength={100}
+                        />
+                        {anydeskError && <div className="form-group__hint" style={{ color: 'var(--error)' }}>{anydeskError}</div>}
+                    </div>
+
+                    <div className="form-group">
                         <label className="form-group__label">Reason (optional)</label>
                         <input
                             className="input"
@@ -246,7 +276,7 @@ export default function DeviceExchange({ user, showToast }) {
                     <div className="form-group" style={{ marginBottom: 0 }}>
                         <label className="form-group__label">This line will be added to the remark</label>
                         <div className="exchange-remark exchange-remark--preview">
-                            {previewLine({ by: user?.name || '', oldSerial, newSerial: cleanSerial || '…', reason: cleanReason })}
+                            {previewLine({ by: user?.name || '', oldSerial, newSerial: cleanSerial || '…', oldAnydesk, newAnydesk: cleanAnydesk, reason: cleanReason })}
                         </div>
                     </div>
 
@@ -266,9 +296,14 @@ export default function DeviceExchange({ user, showToast }) {
                         <p style={{ color: 'var(--text-muted)', marginBottom: 8, fontSize: 14 }}>
                             <strong>{selected?.merchant_name}</strong> ({selected?.device_type})
                         </p>
-                        <p style={{ marginBottom: 24, fontSize: 14 }}>
+                        <p style={{ marginBottom: cleanAnydesk ? 6 : 24, fontSize: 14 }}>
                             S/N <strong>{oldSerial || '(none)'}</strong> → <strong style={{ color: 'var(--success)' }}>{cleanSerial}</strong>
                         </p>
+                        {cleanAnydesk && (
+                            <p style={{ marginBottom: 24, fontSize: 14 }}>
+                                AnyDesk <strong>{oldAnydesk || '(none)'}</strong> → <strong style={{ color: 'var(--success)' }}>{cleanAnydesk}</strong>
+                            </p>
+                        )}
                         <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
                             <button className="btn btn--primary" onClick={save} disabled={saving}>
                                 {saving ? <><span className="spinner" /> Saving...</> : '✅ Yes, Save'}
