@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import PinLogin from './components/PinLogin'
 import DeploymentForm from './components/DeploymentForm'
 import DeploymentHistory from './components/DeploymentHistory'
+import DeviceExchange from './components/DeviceExchange'
 import UserManagement from './components/UserManagement'
 
 function App() {
@@ -100,6 +101,12 @@ function App() {
                     📋 New Deployment
                 </button>
                 <button
+                    className={`tabs__btn ${activeTab === 'exchange' ? 'tabs__btn--active' : ''}`}
+                    onClick={() => setActiveTab('exchange')}
+                >
+                    🔄 Exchange Device
+                </button>
+                <button
                     className={`tabs__btn ${activeTab === 'history' ? 'tabs__btn--active' : ''}`}
                     onClick={() => setActiveTab('history')}
                 >
@@ -118,6 +125,9 @@ function App() {
             {/* Tab content */}
             {activeTab === 'form' && (
                 <DeploymentForm user={user} onSuccess={() => { showToast('Deployment submitted successfully!'); }} />
+            )}
+            {activeTab === 'exchange' && (
+                <DeviceExchange user={user} showToast={showToast} />
             )}
             {activeTab === 'history' && (
                 <DeploymentHistory user={user} showToast={showToast} />

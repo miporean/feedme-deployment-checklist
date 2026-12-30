@@ -1032,6 +1032,121 @@ textarea.input {
   border: 1px solid var(--success);
 }
 
+/* ===== Exchange Device ===== */
+.record-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.record-pick__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.record-pick__item:hover,
+.record-pick__item:focus-visible {
+  border-color: var(--accent-primary);
+  background: var(--bg-card-hover);
+  outline: none;
+}
+
+.record-pick__name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.record-pick__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.exchange-selected {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.exchange-selected .exchange-summary {
+  flex: 1;
+  min-width: 0;
+}
+
+.exchange-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px 16px;
+}
+
+.exchange-summary > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.exchange-summary span:first-child {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.exchange-summary strong {
+  font-size: 14px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.exchange-summary__old {
+  text-decoration: line-through;
+  color: var(--text-muted) !important;
+}
+
+.exchange-summary__new {
+  color: var(--success) !important;
+}
+
+.exchange-remark {
+  padding: 12px 14px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.exchange-remark--preview {
+  border-style: dashed;
+  color: var(--text-secondary);
+}
+
 /* Customer review link + Copy button (Remark & Photo step) */
 .review-link {
   display: flex;
